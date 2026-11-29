@@ -1,0 +1,35 @@
+# AUTOMAÇÃO NO GITHUB
+# Todo dia 1º do mês (e sempre que o extrato mudar), o GitHub roda
+# o relatorio_mensal.py sozinho e salva o relatorio.md atualizado no repositório.
+# Você também pode rodar na mão: aba "Actions" > "Relatório mensal" > "Run workflow".
+name: Relatório mensal
+
+on:
+  schedule:
+    - cron: "0 11 1 * *"   # dia 1, 8h no horário de Brasília
+  push:
+    paths:
+      - "dados/**"
+      - "regras.js"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  relatorio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerar relatório
+        run: python relatorio_mensal.py
+      - name: Salvar no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add relatorio.md
+          git diff --cached --quiet || git commit -m "Atualiza relatório mensal"
+          git push

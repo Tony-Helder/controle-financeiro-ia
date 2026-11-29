@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinIA · Controle financeiro</title>
+  <style>
+    /* ===== Cores (modo claro e escuro) ===== */
+    :root {
+      --fundo: #f6f7f9; --cartao: #ffffff; --texto: #191919; --texto-2: #666666; --linha: #e7e7e7;
+      --serie-1: #257de0; --serie-2: #f47230; --neutro: #b8b8b8;
+      --critico: #dc3c3d; --atencao: #fbb315; --ok: #0a8a1f;
+      --critico-fundo: #fdecec; --atencao-fundo: #fff6e0; --ok-fundo: #e8f6ea;
+      --bolha-voce: #257de0; --bolha-ia: #eef1f5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fundo: #0f1012; --cartao: #191919; --texto: #efefef; --texto-2: #9c9c9c; --linha: #303030;
+        --serie-1: #338ced; --serie-2: #e76624; --neutro: #5a5a5a; --ok: #0aac23;
+        --critico-fundo: #3a1a1a; --atencao-fundo: #3a2f12; --ok-fundo: #15301a;
+        --bolha-voce: #2370cd; --bolha-ia: #262626;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); }
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    h2 { font-size: 1.05rem; margin: 0 0 4px; }
+    .sub { color: var(--texto-2); margin: 4px 0 0; font-size: 0.9rem; }
+    .cartao > .sub { margin-bottom: 12px; }
+    .controles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, .botao, input[type=text] {
+      font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--linha);
+      background: var(--cartao); color: var(--texto); cursor: pointer;
+    }
+    .botao.principal { background: var(--serie-1); border-color: var(--serie-1); color: #fff; }
+    input[type=file] { display: none; }
+    .cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 16px; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi .rotulo { color: var(--texto-2); font-size: 0.85rem; }
+    .kpi .valor { font-size: 1.7rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi .extra { color: var(--texto-2); font-size: 0.8rem; margin-top: 2px; }
+
+    .duas { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .duas > *, .grade > * { min-width: 0; }
+    @media (max-width: 860px) { .duas, .grade { grid-template-columns: 1fr; } }
+
+    .alertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .alerta { display: flex; gap: 10px; padding: 10px 12px; border-radius: 8px; border-left: 4px solid; font-size: 0.92rem; }
+    .alerta.critico { background: var(--critico-fundo); border-color: var(--critico); }
+    .alerta.atencao { background: var(--atencao-fundo); border-color: var(--atencao); }
+    .alerta .nivel { font-weight: 700; font-size: 0.72rem; white-space: nowrap; padding-top: 2px; }
+
+    /* Assistente */
+    .chat { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
+    .mensagens { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 0 12px; max-height: 380px; }
+    .bolha { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 0.92rem; line-height: 1.4; }
+    .bolha.voce { align-self: flex-end; background: var(--bolha-voce); color: #fff; border-bottom-right-radius: 4px; }
+    .bolha.ia { align-self: flex-start; background: var(--bolha-ia); border-bottom-left-radius: 4px; }
+    .sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .sugestoes button { font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; }
+    .entrada { display: flex; gap: 8px; }
+    .entrada input { flex: 1; min-width: 0; cursor: text; }
+
+    .grafico { position: relative; height: 300px; }
+    .tabela-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+    th { color: var(--texto-2); font-weight: 600; font-size: 0.8rem; position: sticky; top: 0; background: var(--cartao); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .entrada-valor { color: var(--ok); }
+    .etiqueta { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; background: var(--bolha-ia); }
+    footer { color: var(--texto-2); font-size: 0.8rem; margin-top: 24px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>💰 FinIA</h1>
+      <p class="sub" id="origem">Painel e assistente de finanças pessoais</p>
+    </div>
+    <div class="controles">
+      <label class="botao principal" for="arquivo">📄 Carregar meu extrato (.csv)</label>
+      <input type="file" id="arquivo" accept=".csv,text/csv">
+      <button id="usar-exemplo">Usar exemplo</button>
+      <select id="mes" aria-label="Mês"></select>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="duas">
+    <section class="cartao">
+      <h2>⚠️ Alertas do mês</h2>
+      <p class="sub">Avisa antes de você estourar o orçamento, e encontra cobranças estranhas.</p>
+      <ul class="alertas" id="alertas"></ul>
+    </section>
+    <section class="cartao chat">
+      <h2>🤖 Assistente</h2>
+      <p class="sub">Pergunte sobre seus gastos. Funciona direto no navegador.</p>
+      <div class="mensagens" id="mensagens"></div>
+      <div class="sugestoes" id="sugestoes"></div>
+      <form class="entrada" id="form-chat">
+        <input type="text" id="pergunta" placeholder="Ex.: quanto gastei com uber em outubro?" autocomplete="off">
+        <button type="submit">Enviar</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="grade">
+    <section class="cartao">
+      <h2>Gasto x orçamento por categoria</h2>
+      <p class="sub" id="sub-categorias"></p>
+      <div class="grafico"><canvas id="grafico-categorias" aria-label="Gasto e orçamento por categoria"></canvas></div>
+    </section>
+    <section class="cartao">
+      <h2>Entradas e saídas por mês</h2>
+      <p class="sub">Todo o período do extrato</p>
+      <div class="grafico"><canvas id="grafico-meses" aria-label="Entradas e saídas por mês"></canvas></div>
+    </section>
+  </div>
+
+  <section class="cartao">
+    <h2>Transações do mês</h2>
+    <p class="sub">A categoria foi escolhida automaticamente pelas regras do arquivo <code>regras.js</code>.</p>
+    <div class="tabela-wrap"><table id="tabela"></table></div>
+  </section>
+
+  <footer>🔒 Seu extrato é lido só no seu navegador. Nada é enviado para a internet. · Projeto de portfólio.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="regras.js"></script>
+<script src="dados/exemplo.js"></script>
+<script>
+// =====================================================================
+// 1. LER O EXTRATO E CATEGORIZAR (a "automação")
+// =====================================================================
+const REGRAS = window.REGRAS.categorias;
+const REGRA = Object.fromEntries(REGRAS.map(r => [r.nome, r]));
+const MESES_NOME = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+let transacoes = [];
+const graficos = {};
+
+function categorizar(descricao) {
+  const d = descricao.toUpperCase();
+  for (const r of REGRAS) if (r.palavras.some(p => d.includes(p))) return r.nome;
+  return "Outros";
+}
+
+function numeroBR(texto) {           // "1.234,56" -> 1234.56
+  texto = texto.trim().replace(/^"|"$/g, "");
+  if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
+  return parseFloat(texto);
+}
+
+function lerCSV(texto) {
+  const linhas = texto.trim().split(/\r?\n/);
+  const sep = (linhas[0].match(/;/g) || []).length >= (linhas[0].match(/,/g) || []).length ? ";" : ",";
+  const cab = linhas[0].toLowerCase().split(sep).map(c => c.trim().normalize("NFD").replace(/[̀-ͯ]/g, ""));
+  const iData = cab.indexOf("data"), iDesc = cab.findIndex(c => c.startsWith("descri")), iValor = cab.indexOf("valor");
+  if (iData < 0 || iDesc < 0 || iValor < 0) throw new Error("O CSV precisa ter as colunas: data, descricao, valor");
+
+  return linhas.slice(1).filter(l => l.trim()).map(l => {
+    const c = l.split(sep);
+    const [dia, mes, ano] = c[iData].trim().split("/").map(Number);
+    const data = new Date(ano, mes - 1, dia);
+    return {
+      data, mes: `${ano}-${String(mes).padStart(2, "0")}`,
+      descricao: c[iDesc].trim(), valor: numeroBR(c[iValor]),
+      categoria: categorizar(c[iDesc]),
+    };
+  }).filter(t => !isNaN(t.valor) && !isNaN(t.data)).sort((a, b) => a.data - b.data);
+}
+
+// =====================================================================
+// 2. CÁLCULOS (os mesmos do financas.py)
+// =====================================================================
+const reais = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pct = v => Math.round(v * 100) + "%";
+const nomeMes = m => `${MESES_NOME[+m.slice(5) - 1]} de ${m.slice(0, 4)}`;
+const meses = () => [...new Set(transacoes.map(t => t.mes))].sort();
+const doMes = mes => transacoes.filter(t => t.mes === mes);
+
+function gastosPorCategoria(mes) {
+  const soma = {};
+  for (const t of doMes(mes)) if (t.valor < 0 && t.categoria !== "Renda") soma[t.categoria] = (soma[t.categoria] || 0) - t.valor;
+  return Object.fromEntries(Object.entries(soma).sort((a, b) => b[1] - a[1]));
+}
+
+function progressoDoMes(mes) {
+  const [ano, m] = mes.split("-").map(Number);
+  const totalDias = new Date(ano, m, 0).getDate();
+  const ultimo = transacoes[transacoes.length - 1].data;
+  const atual = ultimo.getFullYear() === ano && ultimo.getMonth() + 1 === m;
+  return { dia: atual ? ultimo.getDate() : totalDias, totalDias, atual };
+}
+
+function calcularAlertas(mes) {
+  const lista = [];
+  const { dia, totalDias } = progressoDoMes(mes);
+  const gastos = gastosPorCategoria(mes);
+  const anteriores = meses().filter(m => m < mes).slice(-3);
+
+  for (const [cat, gasto] of Object.entries(gastos)) {
+    const regra = REGRA[cat] || {};
+    const limite = regra.orcamento || 0;
+    const projecao = regra.fixo ? gasto : gasto / dia * totalDias;
+    const media = anteriores.length ? anteriores.reduce((s, m) => s + (gastosPorCategoria(m)[cat] || 0), 0) / anteriores.length : 0;
+    const foraDoNormal = media && projecao > media * 1.5 && projecao - media > 100;
+    const extra = foraDoNormal ? ` Sua média é ${reais(media)}/mês.` : "";
+
+    if (limite && gasto > limite) lista.push(["critico", `<b>${cat}</b>: você já gastou ${reais(gasto)} e o orçamento era ${reais(limite)}.${extra}`]);
+    else if (limite && projecao > limite) lista.push(["atencao", `<b>${cat}</b>: no ritmo atual o mês fecha em ~${reais(projecao)}, acima do orçamento de ${reais(limite)}.${extra}`]);
+    else if (foraDoNormal) lista.push(["atencao", `<b>${cat}</b>: o mês deve fechar em ~${reais(projecao)}, ${pct(projecao / media - 1)} acima da sua média.`]);
+  }
+
+  const antigas = new Set(transacoes.filter(t => t.mes < mes && t.categoria === "Assinaturas").map(t => t.descricao));
+  for (const t of doMes(mes)) {
+    if (t.categoria === "Assinaturas" && !antigas.has(t.descricao) && anteriores.length)
+      lista.push(["atencao", `<b>Assinatura nova</b>: ${t.descricao} (${reais(-t.valor)}/mês). Foi você que assinou?`]);
+  }
+
+  const vistos = {};
+  for (const t of doMes(mes).filter(t => t.valor < 0)) {
+    const chave = `${t.data.toISOString()}|${t.descricao}|${t.valor}`;
+    vistos[chave] = (vistos[chave] || 0) + 1;
+    if (vistos[chave] === 2) lista.push(["critico", `<b>Possível cobrança duplicada</b>: ${t.descricao}, ${reais(-t.valor)}, 2x em ${t.data.toLocaleDateString("pt-BR")}. Confira com o banco.`]);
+  }
+  return lista.sort((a, b) => (a[0] === "critico" ? 0 : 1) - (b[0] === "critico" ? 0 : 1));
+}
+
+// =====================================================================
+// 3. ASSISTENTE (entende algumas perguntas comuns, sem precisar de IA paga)
+//    Para um agente com IA de verdade, veja assistente_ia.py
+// =====================================================================
+const semAcento = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+function acharMes(pergunta) {
+  const p = semAcento(pergunta);
+  const i = MESES_NOME.findIndex(n => new RegExp(`\\b${semAcento(n)}\\b`).test(p)); // \b evita "maiores" virar "maio"
+  if (i < 0) return mesAtual();
+  return meses().filter(m => +m.slice(5) === i + 1).pop() || null;
+}
+
+function acharAlvo(pergunta) {
+  const p = semAcento(pergunta);
+  // 1º tenta o nome de uma categoria ("delivery", "mercado"...)
+  const cat = REGRAS.find(r => p.includes(semAcento(r.nome)));
+  if (cat) return { tipo: "categoria", nome: cat.nome };
+  // 2º tenta uma palavra-chave das regras ("uber", "ifood", "netflix"...)
+  for (const r of REGRAS) for (const palavra of r.palavras) {
+    const pal = semAcento(palavra.trim());
+    if (pal.length > 2 && new RegExp(`\\b${pal}\\b`).test(p)) return { tipo: "palavra", nome: palavra.trim() };
+  }
+  return null;
+}
+
+function responder(pergunta) {
+  const p = semAcento(pergunta);
+  const mes = acharMes(pergunta);
+  if (!mes) return "Não tenho dados desse mês no extrato.";
+  const nm = nomeMes(mes);
+
+  if (/quanto|gastei|gasto/.test(p) && acharAlvo(pergunta)) {
+    const alvo = acharAlvo(pergunta);
+    const lista = doMes(mes).filter(t => t.valor < 0 && (alvo.tipo === "categoria" ? t.categoria === alvo.nome : t.descricao.toUpperCase().includes(alvo.nome)));
+    const total = -lista.reduce((s, t) => s + t.valor, 0);
+    if (!lista.length) return `Não encontrei gastos com ${alvo.nome} em ${nm}.`;
+    const limite = alvo.tipo === "categoria" ? REGRA[alvo.nome]?.orcamento : 0;
+    return `Em ${nm} você gastou <b>${reais(total)}</b> com ${alvo.nome}, em ${lista.length} compras.` +
+      (limite ? ` O orçamento é ${reais(limite)} (${pct(total / limite)} usado).` : "");
+  }
+  if (/maior|maiores|mais caro/.test(p)) {
+    const top = doMes(mes).filter(t => t.valor < 0 && !REGRA[t.categoria]?.fixo).sort((a, b) => a.valor - b.valor).slice(0, 3);
+    return `Seus maiores gastos variáveis em ${nm}:<br>` + top.map((t, i) => `${i + 1}. ${t.descricao}: ${reais(-t.valor)}`).join("<br>");
+  }
+  if (/assinatura/.test(p)) {
+    const lista = doMes(mes).filter(t => t.categoria === "Assinaturas");
+    const total = -lista.reduce((s, t) => s + t.valor, 0);
+    return `Você tem ${lista.length} assinaturas em ${nm}, somando <b>${reais(total)}/mês</b> (${reais(total * 12)} por ano):<br>` +
+      lista.map(t => `• ${t.descricao.replace("COMPRA CARTAO ", "")}: ${reais(-t.valor)}`).join("<br>");
+  }
+  if (/econom|dica|cortar|reduzir/.test(p)) {
+    const { dia, totalDias } = progressoDoMes(mes);
+    const acima = Object.entries(gastosPorCategoria(mes))
+      .map(([c, g]) => [c, (REGRA[c]?.fixo ? g : g / dia * totalDias) - (REGRA[c]?.orcamento || Infinity)])
+      .filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1]);
+    if (!acima.length) return "Você está dentro do orçamento em todas as categorias. 👏";
+    const [cat, excesso] = acima[0];
+    return `O maior ponto de economia é <b>${cat}</b>: deve passar ~${reais(excesso)} do orçamento este mês.` +
+      (cat === "Delivery" ? " Cozinhar 2 vezes a mais por semana já resolve boa parte." : "") +
+      (cat === "Transporte" ? " Trocar algumas corridas de Uber por transporte público ajuda." : "");
+  }
+  if (/saldo|resumo|sobrou|como estou/.test(p)) {
+    const ent = doMes(mes).filter(t => t.valor > 0).reduce((s, t) => s + t.valor, 0);
+    const sai = -doMes(mes).filter(t => t.valor < 0).reduce((s, t) => s + t.valor, 0);
+    return `Em ${nm}: entrou ${reais(ent)}, saiu ${reais(sai)}. Saldo: <b>${reais(ent - sai)}</b>. ${calcularAlertas(mes).length} alertas no mês.`;
+  }
+  return "Ainda não entendi essa. Tente: <i>quanto gastei com mercado?</i>, <i>maiores gastos</i>, <i>minhas assinaturas</i>, <i>onde economizar?</i> ou <i>resumo de outubro</i>.";
+}
+
+function falar(texto, quem) {
+  const el = document.createElement("div");
+  el.className = `bolha ${quem}`;
+  if (quem === "ia") el.innerHTML = texto; else el.textContent = texto;
+  const caixa = document.getElementById("mensagens");
+  caixa.appendChild(el);
+  caixa.scrollTop = caixa.scrollHeight;
+}
+
+function perguntar(texto) {
+  if (!texto.trim()) return;
+  falar(texto, "voce");
+  setTimeout(() => falar(responder(texto), "ia"), 250);
+}
+
+// =====================================================================
+// 4. DESENHAR NA TELA
+// =====================================================================
+const cor = nome => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+const mesAtual = () => document.getElementById("mes").value;
+
+function desenharKpis(mes) {
+  const lista = doMes(mes);
+  const ent = lista.filter(t => t.valor > 0).reduce((s, t) => s + t.valor, 0);
+  const sai = -lista.filter(t => t.valor < 0).reduce((s, t) => s + t.valor, 0);
+  const categorizadas = lista.filter(t => t.categoria !== "Outros").length;
+  const { dia, totalDias, atual } = progressoDoMes(mes);
+  const kpis = [
+    ["Entradas", reais(ent), (n => `${n} recebimento${n === 1 ? "" : "s"}`)(lista.filter(t => t.valor > 0).length)],
+    ["Saídas", reais(sai), atual ? `Dia ${dia} de ${totalDias}` : "Mês completo"],
+    ["Saldo do mês", reais(ent - sai), ent - sai >= 0 ? "✅ Sobrou dinheiro" : "🔴 Gastou mais do que ganhou"],
+    ["Categorizadas sozinhas", pct(categorizadas / Math.max(lista.length, 1)), `${categorizadas} de ${lista.length} transações`],
+  ];
+  document.getElementById("kpis").innerHTML = kpis.map(([r, v, x]) =>
+    `<div class="cartao kpi"><div class="rotulo">${r}</div><div class="valor">${v}</div><div class="extra">${x}</div></div>`).join("");
+}
+
+function desenharAlertas(mes) {
+  const lista = calcularAlertas(mes);
+  document.getElementById("alertas").innerHTML = lista.length
+    ? lista.map(([n, t]) => `<li class="alerta ${n}"><span class="nivel">${n === "critico" ? "🔴 CRÍTICO" : "🟡 ATENÇÃO"}</span><div>${t}</div></li>`).join("")
+    : "<li>✅ Nenhum alerta. Tudo dentro do planejado.</li>";
+}
+
+function desenharTabela(mes) {
+  const lista = doMes(mes).slice().reverse();
+  document.getElementById("tabela").innerHTML =
+    `<thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th style="text-align:right">Valor</th></tr></thead><tbody>` +
+    lista.map(t => `<tr><td>${t.data.toLocaleDateString("pt-BR")}</td><td>${t.descricao}</td>
+      <td><span class="etiqueta">${t.categoria}</span></td>
+      <td class="num ${t.valor > 0 ? "entrada-valor" : ""}">${reais(t.valor)}</td></tr>`).join("") + "</tbody>";
+}
+
+function opcoesBase() {
+  Chart.defaults.color = cor("--texto-2");
+  Chart.defaults.borderColor = cor("--linha");
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { usePointStyle: true, boxWidth: 8 } },
+               tooltip: { callbacks: { label: c => `${c.dataset.label}: ${reais(c.parsed.x ?? c.parsed.y)}` } } },
+  };
+}
+
+function desenharGraficos(mes) {
+  if (!window.Chart) return; // sem internet o Chart.js não carrega; o resto funciona
+  const gastos = gastosPorCategoria(mes);
+  const cats = Object.keys(gastos).filter(c => c !== "Transferências");
+  document.getElementById("sub-categorias").textContent = `${nomeMes(mes)} · barra cinza = orçamento`;
+
+  graficos.cat?.destroy();
+  const o1 = opcoesBase();
+  o1.indexAxis = "y";
+  o1.scales = { x: { beginAtZero: true, ticks: { callback: v => "R$ " + v } }, y: { grid: { display: false } } };
+  graficos.cat = new Chart(document.getElementById("grafico-categorias"), {
+    type: "bar",
+    data: { labels: cats, datasets: [
+      { label: "Gasto", data: cats.map(c => gastos[c]), backgroundColor: cor("--serie-1"), borderRadius: 4, barPercentage: 0.9 },
+      { label: "Orçamento", data: cats.map(c => REGRA[c]?.orcamento || null), backgroundColor: cor("--neutro"), borderRadius: 4, barPercentage: 0.9 },
+    ] },
+    options: o1,
+  });
+
+  const ms = meses();
+  const soma = (m, sinal) => Math.abs(doMes(m).filter(t => sinal * t.valor > 0).reduce((s, t) => s + t.valor, 0));
+  graficos.meses?.destroy();
+  const o2 = opcoesBase();
+  o2.scales = { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: v => "R$ " + v } } };
+  o2.interaction = { mode: "index", intersect: false };
+  graficos.meses = new Chart(document.getElementById("grafico-meses"), {
+    type: "bar",
+    data: { labels: ms.map(m => MESES_NOME[+m.slice(5) - 1].slice(0, 3)), datasets: [
+      { label: "Entradas", data: ms.map(m => soma(m, 1)), backgroundColor: cor("--serie-1"), borderRadius: 4 },
+      { label: "Saídas", data: ms.map(m => soma(m, -1)), backgroundColor: cor("--serie-2"), borderRadius: 4 },
+    ] },
+    options: o2,
+  });
+}
+
+function atualizar() {
+  const mes = mesAtual();
+  desenharKpis(mes);
+  desenharAlertas(mes);
+  desenharGraficos(mes);
+  desenharTabela(mes);
+}
+
+function carregar(texto, origem) {
+  try {
+    transacoes = lerCSV(texto);
+    if (!transacoes.length) throw new Error("Nenhuma transação encontrada no arquivo.");
+  } catch (e) {
+    alert("Não consegui ler esse arquivo: " + e.message);
+    return;
+  }
+  const sel = document.getElementById("mes");
+  sel.innerHTML = meses().map(m => `<option value="${m}">${nomeMes(m)}</option>`).join("");
+  sel.value = meses().at(-1);
+  document.getElementById("origem").textContent = `${origem} · ${transacoes.length} transações`;
+  document.getElementById("mensagens").innerHTML = "";
+  falar("Oi! Já analisei seu extrato. Pergunte o que quiser sobre seus gastos 🙂", "ia");
+  atualizar();
+}
+
+// ---------- eventos ----------
+document.getElementById("mes").addEventListener("change", atualizar);
+document.getElementById("usar-exemplo").addEventListener("click", () => carregar(window.EXTRATO_EXEMPLO, "Extrato de exemplo (fictício)"));
+document.getElementById("arquivo").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (f) f.text().then(t => carregar(t, `Arquivo: ${f.name}`));
+});
+document.getElementById("form-chat").addEventListener("submit", e => {
+  e.preventDefault();
+  const campo = document.getElementById("pergunta");
+  perguntar(campo.value);
+  campo.value = "";
+});
+document.getElementById("sugestoes").innerHTML = ["Quanto gastei com delivery?", "Onde posso economizar?", "Minhas assinaturas", "Resumo de outubro"]
+  .map(s => `<button type="button">${s}</button>`).join("");
+document.querySelectorAll("#sugestoes button").forEach(b => b.addEventListener("click", () => perguntar(b.textContent)));
+
+carregar(window.EXTRATO_EXEMPLO, "Extrato de exemplo (fictício)");
+</script>
+</body>
+</html>
