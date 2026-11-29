@@ -5,7 +5,7 @@ sozinho**, mostra para onde o dinheiro está indo e **avisa antes de você estou
 orçamento**. Tem também um assistente que responde perguntas como
 *"quanto gastei com Uber em outubro?"*.
 
-🔗 **Veja funcionando:** https://aikzinho.github.io/controle-financeiro-ia/
+🔗 **Veja funcionando:** https://tony-helder.github.io/controle-financeiro-ia/
 
 ![Prévia do painel](preview.png)
 
@@ -115,5 +115,5 @@ HTML, CSS e JavaScript · [Chart.js](https://www.chartjs.org/) · Python · GitH
 GitHub Pages · Google Gemini API (plano gratuito)
 
 ## Autor
-Feito por **Tony** ([@aikzinho](https://github.com/aikzinho)) como projeto de portfólio.
+Feito por **Tony** ([@Tony-Helder](https://github.com/tony-helder)) como projeto de portfólio.
 Os dados de exemplo são fictícios.
